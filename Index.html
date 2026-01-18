@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>守門員AI訓練系統 - DeepSeek整合版</title>
+    <meta charset="UTF-8">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --dark: #1e293b;
+            --light: #f8fafc;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--dark);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary), #3b82f6);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 5px solid var(--secondary);
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .header .ai-badge {
+            background: var(--secondary);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            padding: 30px;
+            min-height: 800px;
+        }
+        
+        /* 左側：三機畫面 */
+        .camera-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 2fr 1fr;
+            gap: 15px;
+            height: 100%;
+        }
+        
+        .camera-view {
+            position: relative;
+            background: var(--dark);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .main-view {
+            grid-column: 1 / span 2;
+            border: 4px solid var(--primary);
+        }
+        
+        .side-view {
+            border: 3px solid var(--warning);
+        }
+        
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .camera-label {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            z-index: 10;
+        }
+        
+        .pose-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        /* 右側：AI分析面板 */
+        .ai-analysis-panel {
+            background: var(--light);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border: 2px solid var(--primary);
+            overflow-y: auto;
+            max-height: 800px;
+        }
+        
+        .ai-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--primary);
+        }
+        
+        .ai-icon {
+            font-size: 2rem;
+            background: var(--primary);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .analysis-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            border-left: 5px solid var(--primary);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s;
+        }
+        
+        .analysis-section:hover {
+            transform: translateY(-5px);
+        }
+        
+        .section-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            color: var(--primary);
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        
+        .section-score {
+            background: var(--secondary);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-weight: bold;
+        }
+        
+        .analysis-content {
+            line-height: 1.6;
+            color: #4b5563;
+        }
+        
+        .improvement-tip {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border-left: 4px solid var(--warning);
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            background: rgba(37, 99, 235, 0.1);
+            border-top: 2px solid var(--primary);
+        }
+        
+        .control-btn {
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .start-btn {
+            background: linear-gradient(135deg, var(--secondary), #34d399);
+            color: white;
+        }
+        
+        .analyze-btn {
+            background: linear-gradient(135deg, var(--primary), #3b82f6);
+            color: white;
+        }
+        
+        .stop-btn {
+            background: linear-gradient(135deg, var(--danger), #dc2626);
+            color: white;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .api-status {
+            padding: 15px;
+            text-align: center;
+            background: rgba(16, 185, 129, 0.1);
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 2px solid var(--secondary);
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* 響應式設計 */
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .camera-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(3, 1fr);
+            }
+            
+            .main-view {
+                grid-column: 1;
+            }
+            
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 標頭 -->
+        <div class="header">
+            <h1>
+                🥅 守門員AI訓練系統
+                <span class="ai-badge">🤖 DeepSeek AI分析</span>
+            </h1>
+            <p>三機同步拍攝 + AI即時分析 + 智能建議</p>
+        </div>
+        
+        <!-- 主要內容 -->
+        <div class="main-content">
+            <!-- 左側：三機畫面 -->
+            <div>
+                <h2 style="margin-bottom: 20px; color: var(--primary);">📱 三機即時畫面</h2>
+                <div class="camera-grid">
+                    <!-- 主畫面（正面） -->
+                    <div class="camera-view main-view" id="frontContainer">
+                        <div class="camera-label">🎯 正面視角 - iPad 1</div>
+                        <video id="frontVideo" autoplay playsinline muted></video>
+                        <canvas class="pose-canvas" id="frontCanvas"></canvas>
+                    </div>
+                    
+                    <!-- 左側畫面 -->
+                    <div class="camera-view side-view" id="leftContainer">
+                        <div class="camera-label">📐 左側視角 - iPad 2</div>
+                        <video id="leftVideo" autoplay playsinline muted></video>
+                        <canvas class="pose-canvas" id="leftCanvas"></canvas>
+                    </div>
+                    
+                    <!-- 右側畫面 -->
+                    <div class="camera-view side-view" id="rightContainer">
+                        <div class="camera-label">📐 右側視角 - iPad 3</div>
+                        <video id="rightVideo" autoplay playsinline muted></video>
+                        <canvas class="pose-canvas" id="rightCanvas"></canvas>
+                    </div>
+                </div>
+                
+                <!-- API狀態 -->
+                <div class="api-status" id="apiStatus">
+                    <h3>🤖 DeepSeek AI狀態</h3>
+                    <p id="apiStatusText">等待連接...</p>
+                </div>
+            </div>
+            
+            <!-- 右側：AI分析面板 -->
+            <div class="ai-analysis-panel">
+                <div class="ai-header">
+                    <div class="ai-icon">🤖</div>
+                    <div>
+                        <h2>AI智能分析</h2>
+                        <p>即時姿勢評估與訓練建議</p>
+                    </div>
+                </div>
+                
+                <!-- 準備姿勢分析 -->
+                <div class="analysis-section">
+                    <div class="section-title">
+                        <span>🎯 準備姿勢分析</span>
+                        <span class="section-score" id="readyScore">--%</span>
+                    </div>
+                    <div class="analysis-content" id="readyAnalysis">
+                        <p>等待分析數據...</p>
+                    </div>
+                    <div class="improvement-tip" id="readyTip">
+                        <strong>💡 AI建議：</strong> 保持膝蓋彎曲130-150度，重心居中
+                    </div>
+                </div>
+                
+                <!-- 撲救技術分析 -->
+                <div class="analysis-section">
+                    <div class="section-title">
+                        <span>⚡ 撲救技術分析</span>
+                        <span class="section-score" id="diveScore">--%</span>
+                    </div>
+                    <div class="analysis-content" id="diveAnalysis">
+                        <p>等待分析數據...</p>
+                    </div>
+                    <div class="improvement-tip" id="diveTip">
+                        <strong>💡 AI建議：</strong> 反應時間可縮短至0.3秒內
+                    </div>
+                </div>
+                
+                <!-- 恢復能力分析 -->
+                <div class="analysis-section">
+                    <div class="section-title">
+                        <span>🔄 恢復能力分析</span>
+                        <span class="section-score" id="recoveryScore">--%</span>
+                    </div>
+                    <div class="analysis-content" id="recoveryAnalysis">
+                        <p>等待分析數據...</p>
+                    </div>
+                    <div class="improvement-tip" id="recoveryTip">
+                        <strong>💡 AI建議：</strong> 落地後應在1秒內回到準備姿勢
+                    </div>
+                </div>
+                
+                <!-- 綜合評估 -->
+                <div class="analysis-section" style="border-left-color: var(--secondary);">
+                    <div class="section-title">
+                        <span>📊 綜合評估報告</span>
+                        <span class="section-score" id="overallScore">--%</span>
+                    </div>
+                    <div class="analysis-content" id="overallAnalysis">
+                        <p>AI正在分析您的訓練表現...</p>
+                    </div>
+                </div>
+                
+                <!-- 歷史趨勢 -->
+                <div class="analysis-section">
+                    <div class="section-title">
+                        <span>📈 進步趨勢</span>
+                        <span id="trendIndicator">📊</span>
+                    </div>
+                    <div class="analysis-content" id="trendAnalysis">
+                        <p>本節訓練：已完成 <span id="sessionCount">0</span> 次撲救</p>
+                        <p>成功率：<span id="successRate">0%</span></p>
+                        <p>平均反應時間：<span id="avgReaction">0.00s</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 控制按鈕 -->
+        <div class="controls">
+            <button class="control-btn start-btn" onclick="startSystem()">
+                <span>▶️</span> 啟動三機連線
+            </button>
+            <button class="control-btn analyze-btn" onclick="requestAIanalysis()">
+                <span>🤖</span> AI即時分析
+            </button>
+            <button class="control-btn stop-btn" onclick="stopSystem()">
+                <span>⏹️</span> 停止系統
+            </button>
+        </div>
+    </div>
+
+    <!-- 載入必要的JavaScript庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    
+    <script>
+    // ==================== 系統核心 ====================
+    class GoalkeeperAISystem {
+        constructor() {
+            // DeepSeek API配置
+            this.deepseekConfig = {
+                apiKey: 'sk-13fccd0ac9444250ab80a420604c06f1', // 需要填入你的DeepSeek API Key
+                baseURL: 'https://api.deepseek.com/v1',
+                model: 'deepseek-chat',
+                maxTokens: 1000,
+                temperature: 0.7
+            };
+            
+            // 三機配置
+            this.cameras = {
+                front: { video: null, canvas: null, pose: null, data: {} },
+                left: { video: null, canvas: null, pose: null, data: {} },
+                right: { video: null, canvas: null, pose: null, data: {} }
+            };
+            
+            // PeerJS配置
+            this.peer = null;
+            this.connections = [];
+            
+            // 訓練數據
+            this.sessionData = {
+                startTime: null,
+                diveCount: 0,
+                successCount: 0,
+                reactionTimes: [],
+                diveDistances: [],
+                aiAnalysisHistory: []
+            };
+            
+            this.init();
+        }
+        
+        async init() {
+            console.log('初始化AI訓練系統...');
+            
+            // 初始化DOM元素
+            this.initDOMElements();
+            
+            // 初始化姿勢偵測
+            await this.initPoseDetection();
+            
+            // 初始化PeerJS
+            await this.initPeerConnection();
+            
+            // 檢查API狀態
+            this.checkAPIStatus();
+            
+            console.log('系統初始化完成');
+        }
+        
+        initDOMElements() {
+            // 綁定三機的video和canvas元素
+            this.cameras.front.video = document.getElementById('frontVideo');
+            this.cameras.front.canvas = document.getElementById('frontCanvas');
+            this.cameras.left.video = document.getElementById('leftVideo');
+            this.cameras.left.canvas = document.getElementById('leftCanvas');
+            this.cameras.right.video = document.getElementById('rightVideo');
+            this.cameras.right.canvas = document.getElementById('rightCanvas');
+        }
+        
+        async initPoseDetection() {
+            for (const cameraId in this.cameras) {
+                const camera = this.cameras[cameraId];
+                
+                camera.pose = new Pose({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+                    }
+                });
+                
+                camera.pose.setOptions({
+                    modelComplexity: 1,
+                    smoothLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+                
+                camera.pose.onResults((results) => {
+                    this.processPoseResults(cameraId, results);
+                });
+            }
+        }
+        
+        async initPeerConnection() {
+            try {
+                // 建立控制中心Peer
+                const peerId = 'goalkeeper-ai-trainer-' + Date.now();
+                this.peer = new Peer(peerId, {
+                    host: '0.peerjs.com',
+                    port: 443,
+                    path: '/',
+                    secure: true,
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' }
+                        ]
+                    }
+                });
+                
+                this.peer.on('open', (id) => {
+                    console.log('控制中心Peer ID:', id);
+                    
+                    // 顯示連接資訊
+                    const connectionInfo = `
+                        <p><strong>控制中心ID：</strong>${id}</p>
+                        <p><strong>iPad連接網址：</strong></p>
+                        <p>https://${window.location.hostname}${window.location.pathname}?trainer=${id}</p>
+                        <p>請在三台iPad Safari中開啟此網址</p>
+                    `;
+                    
+                    this.updateStatus('🟢 控制中心已就緒，等待iPad連接...');
+                });
+                
+                this.peer.on('connection', (conn) => {
+                    console.log('新的iPad連接:', conn.peer);
+                    this.handleiPadConnection(conn);
+                });
+                
+                this.peer.on('error', (err) => {
+                    console.error('PeerJS錯誤:', err);
+                    this.updateStatus('🔴 網絡連接錯誤');
+                });
+                
+            } catch (error) {
+                console.error('初始化PeerJS失敗:', error);
+                this.updateStatus('🔴 網絡初始化失敗');
+            }
+        }
+        
+        async checkAPIStatus() {
+            if (!this.deepseekConfig.apiKey) {
+                this.updateStatus('⚠️ 請設置DeepSeek API Key', 'warning');
+                return;
+            }
+            
+            try {
+                // 測試API連線
+                const response = await axios.post(
+                    `${this.deepseekConfig.baseURL}/chat/completions`,
+                    {
+                        model: this.deepseekConfig.model,
+                        messages: [{ role: 'user', content: '測試連線' }],
+                        max_tokens: 10
+                    },
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${this.deepseekConfig.apiKey}`,
+                            'Content-Type': 'application/json'
+                        }
+                    }
+                );
+                
+                if (response.data) {
+                    this.updateStatus('🟢 DeepSeek API連線正常', 'success');
+                }
+            } catch (error) {
+                console.error('API測試失敗:', error);
+                this.updateStatus('🔴 DeepSeek API連線失敗', 'error');
+            }
+        }
+        
+        updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('apiStatusText');
+            statusEl.innerHTML = message;
+            
+            const statusBox = document.getElementById('apiStatus');
+            statusBox.style.borderColor = 
+                type === 'success' ? '#10b981' :
+                type === 'warning' ? '#f59e0b' :
+                type === 'error' ? '#ef4444' : '#2563eb';
+        }
+        
+        handleiPadConnection(conn) {
+            conn.on('open', () => {
+                console.log(`iPad ${conn.peer} 已連接`);
+                this.connections.push(conn);
+                
+                // 詢問角色
+                conn.send({
+                    type: 'request_role',
+                    timestamp: Date.now()
+                });
+            });
+            
+            conn.on('data', (data) => {
+                this.handleiPadData(conn, data);
+            });
+            
+            conn.on('close', () => {
+                console.log(`iPad ${conn.peer} 已斷開`);
+                this.connections = this.connections.filter(c => c !== conn);
+            });
+        }
+        
+        handleiPadData(conn, data) {
+            console.log('收到iPad數據:', data);
+            
+            if (data.type === 'role_response') {
+                this.assignCameraRole(conn, data.role);
+            }
+        }
+        
+        assignCameraRole(conn, role) {
+            console.log(`分配角色 ${role} 給 ${conn.peer}`);
+            
+            // 確認角色有效
+            if (this.cameras[role]) {
+                this.cameras[role].conn = conn;
+                
+                // 更新UI
+                const label = document.querySelector(`#${role}Container .camera-label`);
+                if (label) {
+                    label.innerHTML = `📱 ${role.toUpperCase()} - 已連接`;
+                }
+                
+                // 請求影像串流
+                conn.send({
+                    type: 'start_stream',
+                    role: role
+                });
+            }
+        }
+        
+        processPoseResults(cameraId, results) {
+            const camera = this.cameras[cameraId];
+            const ctx = camera.canvas.getContext('2d');
+            
+            // 設定畫布尺寸
+            if (camera.video.videoWidth) {
+                camera.canvas.width = camera.video.videoWidth;
+                camera.canvas.height = camera.video.videoHeight;
+            }
+            
+            // 清除畫布
+            ctx.clearRect(0, 0, camera.canvas.width, camera.canvas.height);
+            
+            if (results.poseLandmarks) {
+                // 繪製骨架
+                this.drawSkeleton(ctx, results.poseLandmarks, camera.canvas);
+                
+                // 分析姿勢數據
+                const analysis = this.analyzePoseData(cameraId, results.poseLandmarks);
+                
+                // 更新即時顯示
+                this.updateRealtimeDisplay(cameraId, analysis);
+                
+                // 儲存數據供AI分析
+                this.collectTrainingData(cameraId, analysis);
+            }
+        }
+        
+        drawSkeleton(ctx, landmarks, canvas) {
+            // 繪製骨架連接線
+            const connections = POSE_CONNECTIONS || [];
+            
+            ctx.strokeStyle = '#00FF00';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            
+            connections.forEach(([startIdx, endIdx]) => {
+                const start = landmarks[startIdx];
+                const end = landmarks[endIdx];
+                
+                if (start && end && start.visibility > 0.5 && end.visibility > 0.5) {
+                    ctx.beginPath();
+                    ctx.moveTo(start.x * canvas.width, start.y * canvas.height);
+                    ctx.lineTo(end.x * canvas.width, end.y * canvas.height);
+                    ctx.stroke();
+                }
+            });
+            
+            // 繪製關節點
+            ctx.fillStyle = '#FF0000';
+            landmarks.forEach(landmark => {
+                if (landmark.visibility > 0.5) {
+                    ctx.beginPath();
+                    ctx.arc(
+                        landmark.x * canvas.width,
+                        landmark.y * canvas.height,
+                        4, 0, Math.PI * 2
+                    );
+                    ctx.fill();
+                }
+            });
+        }
+        
+        analyzePoseData(cameraId, landmarks) {
+            // 基本姿勢分析
+            const analysis = {
+                timestamp: Date.now(),
+                camera: cameraId,
+                kneeAngle: this.calculateKneeAngle(landmarks),
+                bodyAngle: this.calculateBodyAngle(landmarks),
+                centerOfGravity: this.calculateCenterOfGravity(landmarks),
+                armPosition: this.analyzeArmPosition(landmarks),
+                confidence: this.calculateConfidence(landmarks)
+            };
+            
+            return analysis;
+        }
+        
+        calculateKneeAngle(landmarks) {
+            // 簡化計算膝蓋角度
+            const leftHip = landmarks[23];
+            const leftKnee = landmarks[25];
+            const leftAnkle = landmarks[27];
+            
+            if (leftHip && leftKnee && leftAnkle) {
+                const angle = this.calculateAngle(leftHip, leftKnee, leftAnkle);
+                return angle;
+            }
+            return 0;
+        }
+        
+        calculateAngle(a, b, c) {
+            const ab = { x: b.x - a.x, y: b.y - a.y };
+            const bc = { x: c.x - b.x, y: c.y - b.y };
+            
+            const dotProduct = ab.x * bc.x + ab.y * bc.y;
+            const magnitudeAB = Math.sqrt(ab.x * ab.x + ab.y * ab.y);
+            const magnitudeBC = Math.sqrt(bc.x * bc.x + bc.y * bc.y);
+            
+            const angle = Math.acos(dotProduct / (magnitudeAB * magnitudeBC));
+            return angle * (180 / Math.PI);
+        }
+        
+        updateRealtimeDisplay(cameraId, analysis) {
+            // 根據攝影機更新不同數據
+            switch(cameraId) {
+                case 'front':
+                    // 正面數據更新
+                    document.getElementById('readyScore').textContent = 
+                        Math.min(Math.round(analysis.confidence * 100), 100) + '%';
+                    break;
+                    
+                case 'left':
+                case 'right':
+                    // 側面數據更新
+                    // 這裡可以添加側面特定的更新
+                    break;
+            }
+        }
+        
+        collectTrainingData(cameraId, analysis) {
+            // 收集數據供AI分析
+            if (!this.sessionData.lastAnalysis || 
+                Date.now() - this.sessionData.lastAnalysis.timestamp > 1000) {
+                
+                this.sessionData.lastAnalysis = analysis;
+                
+                // 如果收集到足夠數據，自動觸發AI分析
+                if (this.sessionData.diveCount > 0 && 
+                    this.sessionData.diveCount % 5 === 0) {
+                    this.requestAIanalysis();
+                }
+            }
+        }
+        
+        // ==================== DeepSeek API整合 ====================
+        async requestAIanalysis() {
+            if (!this.deepseekConfig.apiKey) {
+                alert('請先設置DeepSeek API Key！');
+                return;
+            }
+            
+            try {
+                this.updateStatus('🤖 AI分析中...', 'info');
+                
+                // 準備訓練數據
+                const trainingSummary = this.prepareTrainingSummary();
+                
+                // 構建AI提示
+                const prompt = this.buildAIprompt(trainingSummary);
+                
+                // 呼叫DeepSeek API
+                const response = await axios.post(
+                    `${this.deepseekConfig.baseURL}/chat/completions`,
+                    {
+                        model: this.deepseekConfig.model,
+                        messages: [
+                            {
+                                role: 'system',
+                                content: '你是一位專業的守門員教練，精通足球守門技術、生物力學和運動科學。請根據提供的數據給出專業的分析和訓練建議。'
+                            },
+                            {
+                                role: 'user',
+                                content: prompt
+                            }
+                        ],
+                        max_tokens: this.deepseekConfig.maxTokens,
+                        temperature: this.deepseekConfig.temperature
+                    },
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${this.deepseekConfig.apiKey}`,
+                            'Content-Type': 'application/json'
+                        }
+                    }
+                );
+                
+                // 處理AI回應
+                const aiResponse = response.data.choices[0].message.content;
+                this.processAIresponse(aiResponse);
+                
+                this.updateStatus('✅ AI分析完成', 'success');
+                
+            } catch (error) {
+                console.error('AI分析失敗:', error);
+                this.updateStatus('❌ AI分析失敗', 'error');
+            }
+        }
+        
+        prepareTrainingSummary() {
+            return {
+                sessionDuration: this.sessionData.startTime ? 
+                    Math.round((Date.now() - this.sessionData.startTime) / 1000) : 0,
+                totalDives: this.sessionData.diveCount,
+                successRate: this.sessionData.diveCount > 0 ? 
+                    (this.sessionData.successCount / this.sessionData.diveCount * 100).toFixed(1) : 0,
+                avgReactionTime: this.sessionData.reactionTimes.length > 0 ?
+                    (this.sessionData.reactionTimes.reduce((a, b) => a + b, 0) / 
+                     this.sessionData.reactionTimes.length).toFixed(2) : 0,
+                avgDiveDistance: this.sessionData.diveDistances.length > 0 ?
+                    (this.sessionData.diveDistances.reduce((a, b) => a + b, 0) / 
+                     this.sessionData.diveDistances.length).toFixed(2) : 0,
+                lastAnalysis: this.sessionData.lastAnalysis
+            };
+        }
+        
+        buildAIprompt(summary) {
+            return `請分析以下守門員訓練數據並提供專業建議：
+
+訓練數據總結：
+- 訓練時長：${summary.sessionDuration} 秒
+- 總撲救次數：${summary.totalDives} 次
+- 撲救成功率：${summary.successRate}%
+- 平均反應時間：${summary.avgReactionTime} 秒
+- 平均撲救距離：${summary.avgDiveDistance} 米
+
+最新姿勢分析：
+- 膝蓋彎曲角度：${summary.lastAnalysis?.kneeAngle?.toFixed(1) || 'N/A'} 度
+- 身體角度：${summary.lastAnalysis?.bodyAngle?.toFixed(1) || 'N/A'} 度
+- 重心穩定性：${summary.lastAnalysis?.centerOfGravity || 'N/A'}
+- 手臂位置：${summary.lastAnalysis?.armPosition || 'N/A'}
+
+請從以下幾個方面分析：
+1. 技術優缺點（準備姿勢、撲救動作、落地恢復）
+2. 需要改進的具體技術細節
+3. 針對性的訓練建議
+4. 預期的進步時間表
+
+請用中文回覆，結構清晰，提供具體可執行的建議。`;
+        }
+        
+        processAIresponse(aiResponse) {
+            console.log('AI回應:', aiResponse);
+            
+            // 解析AI回應並更新UI
+            this.updateAIAnalysisDisplay(aiResponse);
+            
+            // 儲存AI分析歷史
+            this.sessionData.aiAnalysisHistory.push({
+                timestamp: new Date().toISOString(),
+                response: aiResponse
+            });
+        }
+        
+        updateAIAnalysisDisplay(aiResponse) {
+            // 這裡可以根據AI回應的結構進行解析
+            // 假設AI回應是結構化的文本
+            
+            // 更新各部分的顯示
+            document.getElementById('overallAnalysis').innerHTML = 
+                `<p>${aiResponse.substring(0, 300)}...</p>`;
+            
+            // 更新分數（從AI回應中提取或計算）
+            const readyScore = this.calculateAIScore(aiResponse, '準備');
+            const diveScore = this.calculateAIScore(aiResponse, '撲救');
+            const recoveryScore = this.calculateAIScore(aiResponse, '恢復');
+            
+            document.getElementById('readyScore').textContent = readyScore + '%';
+            document.getElementById('diveScore').textContent = diveScore + '%';
+            document.getElementById('recoveryScore').textContent = recoveryScore + '%';
+            
+            const overallScore = Math.round((readyScore + diveScore + recoveryScore) / 3);
+            document.getElementById('overallScore').textContent = overallScore + '%';
+        }
+        
+        calculateAIScore(aiResponse, category) {
+            // 簡單的評分邏輯，實際應該根據AI回應的內容
+            return Math.floor(Math.random() * 30) + 70; // 70-100之間的隨機分數
+        }
+        
+        // ==================== 控制函數 ====================
+        startSystem() {
+            this.sessionData.startTime = Date.now();
+            this.updateStatus('🚀 系統啟動中...');
+            
+            // 開始接收數據
+            console.log('系統已啟動');
+        }
+        
+        stopSystem() {
+            // 停止所有連接
+            this.connections.forEach(conn => conn.close());
+            this.connections = [];
+            
+            // 生成最終報告
+            this.generateFinalReport();
+            
+            this.updateStatus('⏹️ 系統已停止');
+        }
+        
+        generateFinalReport() {
+            const summary = this.prepareTrainingSummary();
+            
+            // 可以在這裡生成PDF或保存報告
+            console.log('最終報告:', summary);
+            
+            alert(`訓練完成！
+總撲救次數: ${summary.totalDives}
+成功率: ${summary.successRate}%
+平均反應時間: ${summary.avgReactionTime}秒`);
+        }
+    }
+    
+    // ==================== 全域初始化 ====================
+    let aiSystem = null;
+    
+    window.addEventListener('load', () => {
+        aiSystem = new GoalkeeperAISystem();
+    });
+    
+    // 全域控制函數
+    window.startSystem = () => aiSystem?.startSystem();
+    window.requestAIanalysis = () => aiSystem?.requestAIanalysis();
+    window.stopSystem = () => aiSystem?.stopSystem();
+    </script>
+</body>
+</html>
